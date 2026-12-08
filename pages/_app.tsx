@@ -12,7 +12,7 @@ import "../i18n/configs";
 import { mainnet, sepolia } from "wagmi/chains";
 import { alchemyProvider } from "wagmi/providers/alchemy";
 import { infuraProvider } from "wagmi/providers/infura";
-import { publicProvider } from "wagmi/providers/public";
+import { jsonRpcProvider } from "wagmi/providers/jsonRpc";
 import type { AppProps } from "next/app";
 import { ChakraProvider, theme } from "@chakra-ui/react";
 import { CacheProvider } from "@chakra-ui/next-js";
@@ -32,12 +32,30 @@ const customTheme = {
   },
 };
 
+// Keyless public RPCs used when Alchemy/Infura fail (e.g. quota exhausted).
+// wagmi's default publicProvider (cloudflare-eth.com) no longer serves requests.
+const FALLBACK_RPC_URLS: Record<number, string[]> = {
+  [mainnet.id]: ["https://ethereum-rpc.publicnode.com", "https://eth.drpc.org"],
+  [sepolia.id]: [
+    "https://ethereum-sepolia-rpc.publicnode.com",
+    "https://1rpc.io/sepolia",
+  ],
+};
+
+const fallbackRpc = (index: number) => ({
+  rpc: (chain: { id: number }) => {
+    const http = FALLBACK_RPC_URLS[chain.id]?.[index];
+    return http ? { http } : null;
+  },
+});
+
 const { chains, publicClient } = configureChains(
   [mainnet, sepolia],
   [
     alchemyProvider({ apiKey: process.env.NEXT_PUBLIC_ALCHEMY_ID ?? "" }),
     infuraProvider({ apiKey: process.env.NEXT_PUBLIC_INFURA_ID ?? "" }),
-    publicProvider(),
+    jsonRpcProvider(fallbackRpc(0)),
+    jsonRpcProvider(fallbackRpc(1)),
   ],
 );
 
